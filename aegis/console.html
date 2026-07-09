@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AEGIS // INTELLIGENCE CONSOLE</title>
+<style>
+  :root{
+    --bg:#070b0f; --panel:#0d141c; --panel2:#111b26; --line:#1c2a38;
+    --txt:#cfe3f2; --dim:#6f8aa0; --accent:#39ff14; --amber:#ffb300; --red:#ff3b3b;
+    --cyan:#22d3ee; --grid:#22323f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;font-size:13px}
+  header{display:flex;align-items:center;justify-content:space-between;
+         padding:10px 18px;border-bottom:1px solid var(--line);background:#05080b}
+  .brand{letter-spacing:3px;font-weight:700;color:var(--accent);text-shadow:0 0 8px rgba(57,255,20,.5)}
+  .brand small{color:var(--dim);letter-spacing:1px;font-weight:400}
+  .stat{display:flex;gap:18px;align-items:center}
+  .pill{padding:3px 10px;border:1px solid var(--line);border-radius:2px;color:var(--dim)}
+  .pill b{color:var(--txt)}
+  .posture{padding:3px 12px;border-radius:2px;font-weight:700;letter-spacing:2px}
+  main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;padding:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px}
+  .panel h2{margin:0 0 10px;font-size:12px;letter-spacing:2px;color:var(--cyan);
+           text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dotted #15202b;gap:10px}
+  .row span:first-child{color:var(--dim)}
+  .tag{padding:2px 6px;border:1px solid var(--line);border-radius:2px;color:var(--dim);font-size:11px}
+  .threat{color:var(--red)} .commit{color:var(--amber)}
+  .narr{margin-top:8px;line-height:1.5;color:var(--txt);white-space:pre-wrap}
+  .qbox{display:flex;gap:8px;margin-bottom:10px}
+  input{flex:1;background:#060a0e;border:1px solid var(--line);color:var(--txt);
+        padding:8px;border-radius:2px;font-family:inherit}
+  button{background:var(--accent);color:#04130a;border:0;padding:8px 14px;border-radius:2px;
+         font-weight:700;cursor:pointer;letter-spacing:1px}
+  button.alt{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+  pre{white-space:pre-wrap;line-height:1.5;margin:6px 0 0;color:var(--txt)}
+  .cite{color:var(--cyan);font-size:11px;margin-top:6px}
+  .scanline{height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);
+            opacity:.25;animation:scan 4s linear infinite}
+  @keyframes scan{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+  .foot{padding:8px 18px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);
+       box-shadow:0 0 6px var(--accent);margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AEGIS <small>// AUTONOMOUS INTELLIGENCE BRIEFING SYSTEM</small></div>
+  <div class="stat">
+    <span class="pill">CORE <b id="core">--</b></span>
+    <span class="pill">ATOMS <b id="atoms">--</b></span>
+    <span class="pill">RELS <b id="rels">--</b></span>
+    <span class="pill">TICK <b id="tick">--</b></span>
+    <span id="posture" class="posture">--</span>
+  </div>
+</header>
+<div class="scanline"></div>
+<main>
+  <div class="panel">
+    <h2>SITREP // Situation Report</h2>
+    <div id="sitrep-body"><div class="narr">Establishing uplink to memory core…</div></div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="refresh">↻ REFRESH</button>
+      <button class="alt" id="send">⤴ PUSH TO TELEGRAM</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>QUERY THE BRAIN</h2>
+    <div class="qbox">
+      <input id="q" placeholder="e.g. what is the status of docstream?" />
+      <button id="ask">ASK</button>
+    </div>
+    <pre id="answer">Awaiting query. Responses are citation-backed by the memory graph.</pre>
+    <div id="cites" class="cite"></div>
+  </div>
+</main>
+<div class="foot"><span class="dot"></span>AEGIS v0.1.0 — C2 console over live DCMA memory graph · all intel citation-backed · posture auto-derived</div>
+
+<script>
+const api = (p, opt) => fetch(p, opt).then(r => r.json());
+
+async function loadStatus(){
+  const s = await api('/api/status');
+  document.getElementById('core').textContent = s.core || '--';
+  document.getElementById('atoms').textContent = s.atoms ?? '--';
+  document.getElementById('rels').textContent = s.relations ?? '--';
+  document.getElementById('tick').textContent = s.tick ?? '--';
+  const el = document.getElementById('posture');
+  if (s.memory_core === 'OK' || s.memory_core === 'ONLINE'){ el.textContent='GREEN'; el.style.background='var(--accent)'; el.style.color='#04130a'; }
+  else { el.textContent='UNREACH'; el.style.background='var(--red)'; el.style.color='#fff'; }
+}
+
+async function loadSitrep(){
+  const s = await api('/api/sitrep');
+  const body = document.getElementById('sitrep-body');
+  const posture = s.posture || 'GREEN';
+  const pcolor = posture==='RED'?'var(--red)':posture==='AMBER'?'var(--amber)':'var(--accent)';
+  document.getElementById('posture').textContent = posture;
+  document.getElementById('posture').style.background = pcolor;
+  document.getElementById('posture').style.color = posture==='GREEN'?'#04130a':'#fff';
+
+  let html = `<div class="row"><span>CLASSIFICATION</span><span>${s.classification||''}</span></div>`;
+  html += `<div class="row"><span>GENERATED</span><span>${s.generated_at||''}</span></div>`;
+  html += `<div class="row"><span>MEMORY POSTURE</span><span style="color:${pcolor};font-weight:700">${posture}</span></div>`;
+  html += `<div class="row"><span>MEMORY CORE</span><span>${JSON.stringify(s.memory||{})}</span></div>`;
+
+  html += `<h2 style="margin-top:12px">PRIORITY INTEL</h2>`;
+  (s.priority_intel||[]).forEach(p=>{
+    html += `<div class="row"><span class="tag">${p.type||''}</span><span>${p.name} <span style="color:var(--dim)">(${(p.salience||0).toFixed(2)})</span></span></div>`;
+    if(p.content) html += `<div style="color:var(--dim);font-size:11px;padding:0 0 6px 2px">${p.content}</div>`;
+  });
+
+  html += `<h2 style="margin-top:12px" class="commit">OPEN COMMITMENTS (${ (s.open_commitments||[]).length })</h2>`;
+  (s.open_commitments||[]).forEach(c=>{
+    html += `<div class="row commit"><span>${c.name}</span><span>${c.snippet||''}</span></div>`;
+  });
+
+  html += `<h2 style="margin-top:12px" class="threat">THREATS / FLAGS (${ (s.threats||[]).length })</h2>`;
+  (s.threats||[]).forEach(t=>{
+    html += `<div class="row threat"><span>${t.name}</span><span>${t.snippet||''}</span></div>`;
+  });
+
+  html += `<div class="narr">${s.narrative||''}</div>`;
+  body.innerHTML = html;
+}
+
+async function ask(){
+  const q = document.getElementById('q').value.trim();
+  if(!q) return;
+  const a = await api('/api/query', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({query:q})});
+  document.getElementById('answer').textContent = a.answer || '(no answer)';
+  document.getElementById('cites').textContent =
+    (a.citations||[]).map((c,i)=>`[${i+1}] ${c}`).join('\n');
+}
+
+document.getElementById('refresh').onclick = loadSitrep;
+document.getElementById('ask').onclick = ask;
+document.getElementById('q').addEventListener('keyup', e=>{ if(e.key==='Enter') ask(); });
+document.getElementById('send').onclick = async ()=>{
+  const r = await api('/api/send', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({channel:'telegram', mode:'sitrep'})});
+  alert('Telegram push: ' + (r.delivered ? 'DELIVERED' : ('NOT DELIVERED — ' + (r.reason||r.status||''))));
+};
+
+loadStatus(); loadSitrep();
+setInterval(loadStatus, 15000);
+</script>
+</body>
+</html>
